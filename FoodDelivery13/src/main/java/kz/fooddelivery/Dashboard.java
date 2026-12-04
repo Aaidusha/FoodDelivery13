@@ -53,7 +53,8 @@ public class Dashboard extends JFrame {
                 model,
                 tableBox,
                 countLabel,
-                statusLabel
+                statusLabel,
+                new DAO()
         );
 
         JPanel root = AppStyle.panel(
@@ -109,6 +110,10 @@ public class Dashboard extends JFrame {
 
         componentsButton.addActionListener(
                 e -> cardLayout.show(pages, "components")
+        );
+
+        model.addTableModelListener(e ->
+                SwingUtilities.invokeLater(this::search)
         );
 
         controller.load();
@@ -191,7 +196,13 @@ public class Dashboard extends JFrame {
         JButton edit = AppStyle.button("Өзгерту", false);
         JButton delete = AppStyle.button("Жою", false);
         JButton refresh = AppStyle.button("Жаңарту", false);
+        table.addPropertyChangeListener("enabled", e -> {
+            boolean enabled = table.isEnabled();
 
+            add.setEnabled(enabled);
+            edit.setEnabled(enabled);
+            delete.setEnabled(enabled);
+        });
         buttons.add(add);
         buttons.add(edit);
         buttons.add(delete);

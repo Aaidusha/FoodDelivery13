@@ -2,15 +2,21 @@ package kz.fooddelivery;
 
 import java.sql.*;
 import java.util.StringJoiner;
-import javax.swing.table.DefaultTableModel;
 
-public class DAO {
 
-    public int load(String table, DefaultTableModel model)
-            throws SQLException {
+public class DAO implements DataRepository {
+    private void validateTable(String table) throws SQLException {
+        if (!TableConfig.isValidTable(table)) {
+            throw new SQLException("Кесте табылмады!");
+        }
+    }
 
-        model.setRowCount(0);
-        model.setColumnCount(0);
+    @Override
+    public TableData load(String table) throws SQLException {
+
+        validateTable(table);
+
+        TableData data = new TableData();
 
         String sql = "SELECT * FROM " + table + " ORDER BY id";
 
@@ -22,25 +28,26 @@ public class DAO {
             int columns = meta.getColumnCount();
 
             for (int i = 1; i <= columns; i++) {
-                model.addColumn(meta.getColumnLabel(i));
+                data.addColumn(meta.getColumnLabel(i));
             }
 
             while (rs.next()) {
+
                 Object[] row = new Object[columns];
 
                 for (int i = 0; i < columns; i++) {
                     row[i] = rs.getObject(i + 1);
                 }
 
-                model.addRow(row);
+                data.addRow(row);
             }
 
-            return model.getRowCount();
+            return data;
         }
     }
-
     public int add(String table, String[] fields,
                    Object[] values) throws SQLException {
+        validateTable(table);
 
         StringJoiner marks = new StringJoiner(", ");
 
@@ -57,6 +64,7 @@ public class DAO {
 
     public int edit(String table, String[] fields,
                     Object[] values, int id) throws SQLException {
+        validateTable(table);
 
         StringJoiner setters = new StringJoiner(", ");
 
@@ -77,6 +85,7 @@ public class DAO {
 
     public int delete(String table, int id)
             throws SQLException {
+        validateTable(table);
 
         return execute(
                 "DELETE FROM " + table + " WHERE id=?",

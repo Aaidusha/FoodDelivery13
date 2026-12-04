@@ -92,10 +92,24 @@ public class ComponentsPanel extends JPanel {
 
         JPanel info = AppStyle.panel(new BorderLayout());
 
-        info.add(
-                AppStyle.label("Food Delivery — Java Swing компоненттері"),
-                BorderLayout.NORTH
+        JTextArea details = new JTextArea(
+                "FOOD DELIVERY\n\n" +
+                        "Жоба: Тамақ жеткізу қызметін басқару жүйесі\n\n" +
+                        "1. Collections — ArrayList, HashMap, HashSet\n\n" +
+                        "2. Multithreading — Thread, Runnable\n\n" +
+                        "3. Design Pattern — Singleton\n\n" +
+                        "4. SOLID — SRP, DIP\n\n" +
+                        "5. Database — PostgreSQL, JDBC\n\n" +
+                        "6. CRUD — Create, Read, Update, Delete\n\n" +
+                        "7. GUI — Java Swing\n\n" +
+                        "8. Interface — DataRepository\n\n" +
+                        "9. Version Control — GitHub"
         );
+
+        details.setEditable(false);
+        AppStyle.textArea(details);
+
+        info.add(AppStyle.scroll(details), BorderLayout.CENTER);
 
         tabs.addTab("Тапсырыс", AppStyle.scroll(form));
         tabs.addTab("Ақпарат", info);

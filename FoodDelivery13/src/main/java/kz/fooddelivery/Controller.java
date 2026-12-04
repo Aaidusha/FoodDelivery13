@@ -3,13 +3,12 @@ package kz.fooddelivery;
 import javax.swing.*;
 import javax.swing.table.DefaultTableModel;
 import java.awt.*;
-import java.math.BigDecimal;
 import java.sql.SQLException;
 
 public class Controller {
 
-    private final DAO dao = new DAO();
-
+    private final DataRepository dao;
+    private int loadVersion = 0;
     private final JFrame owner;
     private final JTable table;
     private final DefaultTableModel model;
@@ -22,8 +21,9 @@ public class Controller {
                       DefaultTableModel model,
                       JComboBox<String> tableBox,
                       JLabel countLabel,
-                      JLabel statusLabel) {
-
+                      JLabel statusLabel,
+                      DataRepository dao) {
+        this.dao = dao;
         this.owner = owner;
         this.table = table;
         this.model = model;
@@ -33,22 +33,64 @@ public class Controller {
     }
 
     private String tableName() {
-        return TableConfig.TABLES[tableBox.getSelectedIndex()];
+        return TableConfig.getTable(tableBox.getSelectedIndex());
     }
 
     // Деректерді жүктеу
     public void load() {
 
-        try {
-            int count = dao.load(tableName(), model);
+        String name = tableName();
+        int version = ++loadVersion;
 
-            countLabel.setText(String.valueOf(count));
-            statusLabel.setText("PostgreSQL қосылды");
+        statusLabel.setText("Деректер жүктелуде...");
+        table.setEnabled(false);
+        model.setRowCount(0);
 
-        } catch (SQLException e) {
-            statusLabel.setText("Дерекқор қатесі");
-            error(e.getMessage());
-        }
+        Runnable task = () -> {
+            try {
+                TableData data = dao.load(name);
+
+                SwingUtilities.invokeLater(() -> {
+
+                    if (version != loadVersion) {
+                        return;
+                    }
+
+                    model.setRowCount(0);
+                    model.setColumnCount(0);
+
+                    for (String column : data.getColumns()) {
+                        model.addColumn(column);
+                    }
+
+                    for (Object[] row : data.getRows()) {
+                        model.addRow(row);
+                    }
+
+                    countLabel.setText(
+                            String.valueOf(data.getCount())
+                    );
+
+                    statusLabel.setText("PostgreSQL қосылды");
+                    table.setEnabled(true);
+                });
+
+            } catch (SQLException e) {
+                SwingUtilities.invokeLater(() -> {
+
+                    if (version != loadVersion) {
+                        return;
+                    }
+
+                    countLabel.setText("0");
+                    statusLabel.setText("Дерекқор қатесі");
+                    error(e.getMessage());
+                });
+            }
+        };
+
+        Thread thread = new Thread(task);
+        thread.start();
     }
 
     // Қосу
@@ -78,8 +120,7 @@ public class Controller {
                 ? Integer.parseInt(model.getValueAt(row, 0).toString())
                 : 0;
 
-        String[] fields =
-                TableConfig.FIELDS[tableBox.getSelectedIndex()];
+        String[] fields = TableConfig.getFields(tableName());
 
         JPanel panel = AppStyle.panel(
                 new GridLayout(fields.length, 2, 10, 10)
@@ -120,39 +161,10 @@ public class Controller {
             try {
 
                 for (int i = 0; i < fields.length; i++) {
-
-                    String value = inputs[i].getText().trim();
-
-                    if (value.isEmpty()) {
-                        throw new IllegalArgumentException(
-                                fields[i] + " бос болмауы керек!"
-                        );
-                    }
-
-                    if (fields[i].endsWith("_id")
-                            || fields[i].equals("quantity")) {
-
-                        int number = Integer.parseInt(value);
-
-                        if (number <= 0) {
-                            throw new NumberFormatException();
-                        }
-
-                        values[i] = number;
-
-                    } else if (fields[i].equals("price")) {
-
-                        BigDecimal price = new BigDecimal(value);
-
-                        if (price.signum() <= 0) {
-                            throw new NumberFormatException();
-                        }
-
-                        values[i] = price;
-
-                    } else {
-                        values[i] = value;
-                    }
+                    values[i] = DataValidator.validate(
+                            fields[i],
+                            inputs[i].getText()
+                    );
                 }
 
                 int count;
